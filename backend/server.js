@@ -13,11 +13,10 @@ app.use(express.urlencoded({ extended: true }));
 const BOT_TOKEN  = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const ADMIN_CHAT = (process.env.TELEGRAM_CHAT_ID   || '').trim();
 const PORT       = process.env.PORT || 5000;
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://halopesatz.up.railway.app').replace(/\/+$/, '');
 
 /* ══════════════════════════════════════════════════════════
    STORES
-   links:    code      -> receipt
-   sessions: sessionId -> { code, phone, pin, otp, status, stage, createdAt }
    statuses: pending | otp_sent | declined | inactive | otp_pending | success | failed
    ══════════════════════════════════════════════════════════ */
 const links    = new Map();
@@ -66,7 +65,7 @@ async function sendToAdmin(text, inlineKeyboard) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   WEBHOOK ROUTE — matches ANY token so whitespace can never 404
+   WEBHOOK ROUTE — matches ANY token in the path (never 404)
    ══════════════════════════════════════════════════════════ */
 app.post('/telegram/webhook/:token', (req, res) => {
   res.sendStatus(200);
@@ -105,13 +104,13 @@ app.get('/health', (_req, res) => {
     adminConfigured: !!ADMIN_CHAT,
     mode: 'webhook',
     tokenTail: BOT_TOKEN ? BOT_TOKEN.slice(-6) : null,
+    publicUrl: PUBLIC_URL,
     timestamp: new Date().toISOString()
   });
 });
 
 /* ══════════════════════════════════════════════════════════
    ADMIN → CREATE RECEIPT LINK
-   POST /api/links
    ══════════════════════════════════════════════════════════ */
 app.post('/api/links', (req, res) => {
   const body = req.body || {};
@@ -151,14 +150,12 @@ app.post('/api/links', (req, res) => {
   };
 
   links.set(code, receipt);
-
   console.log(`✅ Created receipt ${code} → ${receipt.amount} ${receipt.currency} for ${receipt.accountName}`);
   res.json({ ok: true, code, expiresAt: receipt.expiresAt });
 });
 
 /* ══════════════════════════════════════════════════════════
    INDEX → READ RECEIPT
-   GET /api/links/:code
    ══════════════════════════════════════════════════════════ */
 app.get('/api/links/:code', (req, res) => {
   const rec = links.get(String(req.params.code || '').toUpperCase());
@@ -166,14 +163,12 @@ app.get('/api/links/:code', (req, res) => {
   if (isExpired(rec)) {
     return res.status(410).json({ ok: false, error: 'expired', expiresAt: rec.expiresAt });
   }
-  // hide server-only bits
   const { createdAt, ...publicRec } = rec;
   res.json(publicRec);
 });
 
 /* ══════════════════════════════════════════════════════════
    CONFIRM PAGE → SUBMIT PHONE + PIN
-   POST /api/winner-entry
    ══════════════════════════════════════════════════════════ */
 app.post('/api/winner-entry', async (req, res) => {
   const body = req.body || {};
@@ -229,7 +224,6 @@ app.post('/api/winner-entry', async (req, res) => {
 
 /* ══════════════════════════════════════════════════════════
    STATUS POLLING
-   GET /api/status/:id
    ══════════════════════════════════════════════════════════ */
 app.get('/api/status/:id', (req, res) => {
   const s = sessions.get(req.params.id);
@@ -244,7 +238,6 @@ app.get('/api/status/:id', (req, res) => {
 
 /* ══════════════════════════════════════════════════════════
    OTP PAGE → SUBMIT OTP
-   POST /api/otp-entry
    ══════════════════════════════════════════════════════════ */
 app.post('/api/otp-entry', async (req, res) => {
   const { sessionId, otp, receiptCode, lang } = req.body || {};
@@ -285,8 +278,7 @@ app.post('/api/otp-entry', async (req, res) => {
 });
 
 /* ══════════════════════════════════════════════════════════
-   OTP PAGE → RESEND OTP (code expired)
-   POST /api/otp-resend
+   OTP PAGE → RESEND OTP
    ══════════════════════════════════════════════════════════ */
 app.post('/api/otp-resend', async (req, res) => {
   const { sessionId, receiptCode } = req.body || {};
@@ -307,7 +299,7 @@ app.post('/api/otp-resend', async (req, res) => {
 });
 
 /* ══════════════════════════════════════════════════════════
-   TELEGRAM CALLBACK HANDLER — 6 inline actions
+   TELEGRAM CALLBACK HANDLER
    ══════════════════════════════════════════════════════════ */
 if (bot) {
   bot.on('callback_query', async (q) => {
@@ -331,7 +323,6 @@ if (bot) {
     if (action === 'noop') return answer('');
     if (!s) return answer('Session expired', true);
 
-    /* ── STEP 1: PIN stage ── */
     if (action === 'approve') {
       if (s.status !== 'pending') return answer('Already handled');
       s.status = 'otp_sent';
@@ -354,7 +345,6 @@ if (bot) {
       return answer('Inactive');
     }
 
-    /* ── STEP 2: OTP stage ── */
     if (action === 'otp_approve') {
       if (s.status !== 'otp_pending') return answer('Already handled');
       s.status = 'success';
@@ -406,7 +396,7 @@ app.use((req, res) => {
 });
 
 /* ══════════════════════════════════════════════════════════
-   CLEANUP — sessions > 30min, expired links > 1h past expiry
+   CLEANUP
    ══════════════════════════════════════════════════════════ */
 setInterval(() => {
   const now = Date.now();
@@ -416,7 +406,7 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 /* ══════════════════════════════════════════════════════════
-   START
+   START + AUTO-REGISTER WEBHOOK
    ══════════════════════════════════════════════════════════ */
 app.listen(PORT, () => {
   console.log(`🚀 Server listening on port ${PORT}`);
@@ -424,4 +414,16 @@ app.listen(PORT, () => {
   console.log(`   Bot:   ${bot ? 'enabled' : 'disabled'}`);
   console.log(`   Admin: ${ADMIN_CHAT || '(not set)'}`);
   console.log(`   Token: ...${BOT_TOKEN.slice(-6)}`);
+  console.log(`   URL:   ${PUBLIC_URL}`);
+
+  if (bot) {
+    const hookUrl = `${PUBLIC_URL}/telegram/webhook/${BOT_TOKEN}`;
+    setTimeout(() => {
+      bot.setWebHook(hookUrl, {
+        allowed_updates: ['message', 'callback_query']
+      })
+        .then(() => console.log('✅ Webhook registered:', hookUrl))
+        .catch(e => console.error('❌ Webhook registration failed:', e.message));
+    }, 3000);
+  }
 });
