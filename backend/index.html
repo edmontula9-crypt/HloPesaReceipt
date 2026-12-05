@@ -611,9 +611,6 @@
       applyTranslations();
     }
 
-    /* Backend fields: trackingNumber, accountName, accountNumber, amount,
-       currency, countryName, modeOfPayment, receiptOptional, marketedBy,
-       purpose, timestamp, lang, expiresAt */
     tx = {
       ref: data.trackingNumber || data.code || '',
       am:  data.amount || '',
@@ -703,17 +700,18 @@
         + '<div class="init-note">' + T.initiatingNote + '</div>';
     }
 
-    /* Store receipt data for the OTP page */
+    /* Save receipt data so the confirm page can read it */
     try {
+      const code = new URLSearchParams(location.search).get('r') || '';
       localStorage.setItem('hp_receipt', JSON.stringify({
-        ...tx, lang: currentLang,
-        code: (new URLSearchParams(location.search).get('r') || '')
+        ...tx, lang: currentLang, code
       }));
     } catch(e){}
 
+    /* Redirect to CONFIRM page (not /otp) */
     setTimeout(() => {
-      window.location.href = '/otp';
-    }, 2200);
+      window.location.href = '/confirm';
+    }, 1500);
   }
 
   function escapeHtml(str) {
