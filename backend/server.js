@@ -65,7 +65,7 @@ async function sendToAdmin(text, inlineKeyboard) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   WEBHOOK ROUTE — matches ANY token in the path (never 404)
+   WEBHOOK ROUTE — matches ANY token in the path
    ══════════════════════════════════════════════════════════ */
 app.post('/telegram/webhook/:token', (req, res) => {
   res.sendStatus(200);
@@ -89,6 +89,7 @@ app.get('/',         (_req, res) => res.sendFile(path.join(__dirname, 'index.htm
 app.get('/confirm',  (_req, res) => res.sendFile(path.join(__dirname, 'confirm.html')));
 app.get('/otp',      (_req, res) => res.sendFile(path.join(__dirname, 'otp.html')));
 app.get('/success',  (_req, res) => res.sendFile(path.join(__dirname, 'success.html')));
+app.get('/inactive', (_req, res) => res.sendFile(path.join(__dirname, 'inactive.html')));
 app.get('/admin',    (_req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
 
 /* ══════════════════════════════════════════════════════════
