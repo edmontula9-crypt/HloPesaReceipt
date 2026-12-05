@@ -13,7 +13,7 @@ app.use(express.urlencoded({ extended: true }));
 const BOT_TOKEN  = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const ADMIN_CHAT = (process.env.TELEGRAM_CHAT_ID   || '').trim();
 const PORT       = process.env.PORT || 5000;
-const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://halopesatz.up.railway.app').replace(/\/+$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'https://hlopesareceipt-production.up.railway.app').replace(/\/+$/, '');
 
 /* ══════════════════════════════════════════════════════════
    STORES
